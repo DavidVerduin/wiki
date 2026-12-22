@@ -5,6 +5,7 @@ jobs:
     uses: DavidVerduin/ecosystem-workflows/.github/workflows/test.yml@main
     with: {node-version: "22"}
   docker:
+    permissions: {contents: read, packages: write}
     needs: test
     uses: DavidVerduin/ecosystem-workflows/.github/workflows/docker-build.yml@main
     with: {image-name: wiki, push: "${{ github.ref == 'refs/heads/main' }}"}
