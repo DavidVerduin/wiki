@@ -1,8 +1,10 @@
-# Arranque sin configuración: `docker compose up`. Si no defines ADMIN_PASSWORD se genera y se imprime una vez en el log.
+# Arranque sin configuración: `docker compose up`.
+# Misma idea que control-panel: el CI publica la imagen en GHCR en cada push a main y Watchtower (el de media-server)
+# la actualiza sola. Si la imagen aún no existe en GHCR, compose la construye en local.
 services:
   wiki:
+    image: ghcr.io/${GITHUB_REPO_USER:-davidverduin}/wiki:latest
     build: .
-    image: wiki:local
     container_name: wiki
     ports: ["${WIKI_PORT:-4200}:4200"]
     environment:
