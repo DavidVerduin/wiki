@@ -1,0 +1,9 @@
+name: wiki-history
+# Al hacer merge de un PR, añade su entrada al historial de la wiki (4.3). Necesita que el runner alcance WIKI_URL.
+on: {pull_request: {types: [closed]}}
+jobs:
+  publish:
+    if: github.event.pull_request.merged == true
+    uses: DavidVerduin/ecosystem-workflows/.github/workflows/wiki-history.yml@main
+    with: {project: wiki}
+    secrets: inherit

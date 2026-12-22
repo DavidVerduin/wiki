@@ -1,0 +1,17 @@
+# Arranque sin configuración: `docker compose up`. Si no defines ADMIN_PASSWORD se genera y se imprime una vez en el log.
+services:
+  wiki:
+    build: .
+    image: wiki:local
+    container_name: wiki
+    ports: ["${WIKI_PORT:-4200}:4200"]
+    environment:
+      - ADMIN_PASSWORD=${WIKI_ADMIN_PASSWORD:-}
+      - WIKI_API_TOKEN=${WIKI_API_TOKEN:-}
+      - TZ=${TZ:-Europe/Madrid}
+    volumes: ["wiki-data:/data"]
+    restart: unless-stopped
+
+volumes:
+  wiki-data:
+    name: wiki-data

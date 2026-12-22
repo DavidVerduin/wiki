@@ -1,0 +1,10 @@
+name: ci
+on: {pull_request: {}, push: {branches: [main]}}
+jobs:
+  test:
+    uses: DavidVerduin/ecosystem-workflows/.github/workflows/test.yml@main
+    with: {node-version: "22"}
+  docker:
+    needs: test
+    uses: DavidVerduin/ecosystem-workflows/.github/workflows/docker-build.yml@main
+    with: {image-name: wiki, push: "${{ github.ref == 'refs/heads/main' }}"}

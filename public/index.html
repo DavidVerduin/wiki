@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wiki</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <button id="menu" aria-label="Menú">☰</button>
+    <a class="brand" href="#/">Wiki<span>·portfolio</span></a>
+    <nav><a href="#/metrics">Métricas</a><button id="auth"></button></nav>
+  </header>
+  <div class="layout">
+    <aside id="side"></aside>
+    <main id="main"></main>
+  </div>
+  <dialog id="login"><form method="dialog"><h3>Acceso</h3><input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password"><p id="loginerr" class="err"></p><div class="row"><button value="cancel" class="ghost">Cancelar</button><button id="dologin" value="ok">Entrar</button></div></form></dialog>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
