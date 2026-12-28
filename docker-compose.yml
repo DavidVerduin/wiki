@@ -3,17 +3,23 @@
 # la actualiza sola. Si la imagen aún no existe en GHCR, compose la construye en local.
 services:
   wiki:
-    image: ghcr.io/${GITHUB_REPO_USER:-davidverduin}/wiki:latest
+    image: ${WIKI_IMAGE:-ghcr.io/davidverduin/wiki:latest}
     build: .
-    container_name: wiki
-    ports: ["${WIKI_PORT:-4200}:4200"]
+    container_name: ${WIKI_NAME:-wiki}
+    ports: ["0.0.0.0:${WIKI_PORT:-4200}:4200"] # solo IPv4: en IPv6 no hay router que lo tape
     environment:
       - ADMIN_PASSWORD=${WIKI_ADMIN_PASSWORD:-}
       - WIKI_API_TOKEN=${WIKI_API_TOKEN:-}
       - TZ=${TZ:-Europe/Madrid}
     volumes: ["wiki-data:/data"]
     restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 200
 
 volumes:
   wiki-data:
-    name: wiki-data
+    name: ${WIKI_VOLUME:-wiki-data}
