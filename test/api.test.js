@@ -1,5 +1,10 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { request } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createApp } from "../src/app.js";
 
 let srv, base, cookie;
@@ -71,4 +76,47 @@ test("publish-history lee el PR y publica en el historial", async () => {
   const h = (await call("/api/projects/ws/history")).json.find((x) => x.pr_url.endsWith("/9"));
   assert.equal(h.task, "T30"); assert.equal(h.tokens_input, 1200); assert.equal(h.category, "desarrollo"); assert.match(h.summary, /Añade X/);
   cookie = saved;
+});
+test("otra web no puede escribir con la sesión de quien la visita; el CI, que no manda origen, sí", async () => {
+  const put = (headers) => call("/api/projects/ws", { method: "PUT", body: { name: "Web Scrapper" }, headers });
+  assert.equal((await put({ origin: "http://otra.example" })).status, 403);
+  assert.equal((await put({ origin: "null" })).status, 403);
+  assert.equal((await put({ origin: base })).status, 200);
+  assert.equal((await put({})).status, 200);
+});
+test("todas las respuestas llevan protecciones del navegador", async () => {
+  for (const p of ["/", "/app.js", "/api/me", "/api/no-existe"]) {
+    const h = (await call(p)).headers;
+    assert.match(h.get("content-security-policy"), /default-src 'self'.*frame-ancestors 'none'/, p);
+    assert.equal(h.get("x-content-type-options"), "nosniff", p);
+  }
+  assert.doesNotMatch(readFileSync(new URL("../public/index.html", import.meta.url), "utf8"), /<script>|<style|style=|onclick=/, "la política bloquearía lo incrustado");
+});
+test("la base no guarda ninguna llave que sirva para entrar", async () => {
+  const token = cookie.split("=")[1], rows = srv.db.prepare("SELECT token FROM sessions").all();
+  assert.ok(rows.length); assert.ok(rows.every((x) => x.token !== token));
+  const saved = cookie; cookie = `wiki_session=${rows[0].token}`;
+  assert.equal((await call("/api/me")).json.admin, false); cookie = saved;
+});
+test("tope de intentos por origen, y otro entre todos", async (t) => {
+  const s = createApp({ dataDir: mkdtempSync(join(tmpdir(), "wiki-")), adminPassword: "secreto-de-prueba", apiToken: "t" });
+  await new Promise((ok) => s.listen(0, "0.0.0.0", ok)); t.after(() => { s.close(); s.closeAllConnections(); });
+  const go = (from, password = "no") => new Promise((ok, ko) => { // cada 127.0.0.x es un origen distinto
+    const r = request({ host: "127.0.0.1", port: s.address().port, path: "/api/login", method: "POST", localAddress: `127.0.0.${from}`, agent: false }, (x) => { x.resume(); ok(x.statusCode); });
+    r.on("error", ko); r.end(JSON.stringify({ password }));
+  });
+  for (let i = 0; i < 5; i++) assert.equal(await go(2), 401);
+  assert.equal(await go(2, "secreto-de-prueba"), 429);
+  assert.equal(await go(3, "secreto-de-prueba"), 200, "a los demás no les afecta");
+  for (let ip = 10; ip < 19; ip++) for (let i = 0; i < 5; i++) assert.equal(await go(ip), 401);
+  assert.equal(await go(50), 429, "cambiar de origen no da más intentos");
+});
+test("al arrancar por primera vez, la contraseña no sale en el registro", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "wiki-"));
+  const p = spawn(process.execPath, ["src/server.js"], { env: { ...process.env, DATA_DIR: dir, PORT: "0", ADMIN_PASSWORD: "", WIKI_API_TOKEN: "" } });
+  let out = ""; p.stdout.on("data", (d) => { out += d; }); p.stderr.on("data", (d) => { out += d; });
+  for (let i = 0; i < 100 && !out.includes("escuchando"); i++) await new Promise((ok) => setTimeout(ok, 50));
+  p.kill();
+  assert.match(out, /escuchando/);
+  for (const f of ["admin-password", "api-token"]) assert.ok(!out.includes(readFileSync(join(dir, f), "utf8").trim()), f);
 });
